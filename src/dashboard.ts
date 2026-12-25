@@ -38,7 +38,7 @@ async function readOverview(sql: ISql, timezone: string, now: Date) {
       (select count(*)::int from postings p where p.site_id = s.id) as total
     from sites s left join lateral (
       select k.* from site_checks k join scan_runs r on r.id = k.run_id
-      where k.site_id = s.id order by r.started_at desc limit 1) c on true
+      where k.site_id = s.id order by r.day desc, k.outcome = 'ok' desc, r.started_at desc limit 1) c on true
     where s.active order by s.id`;
   const rows = await sql<Row[]>`
     select p.id, l.primary_id, p.institution_id, p.site_id, p.unit, coalesce(p.city, i.city) as city, p.topic, p.title,
@@ -61,7 +61,7 @@ async function readOverview(sql: ISql, timezone: string, now: Date) {
       (select count(*)::int from site_checks c where c.run_id = r.id and c.outcome = 'ok') as sites_ok from scan_runs r`;
   const counts = await sql<DayCount[]>`
     select r.day, count(distinct c.site_id)::int as sites_total,
-      (count(distinct c.site_id) filter (where c.outcome = 'ok'))::int as sites_ok
+      (count(distinct c.site_id) filter (where c.outcome = 'ok'))::int as sites_ok, bool_or(c.outcome in ('ok', 'partial')) as any_read
     from scan_runs r join site_checks c on c.run_id = r.id where r.finished_at is not null group by r.day`;
   const [imported] = await sql<{ as_of: string }[]>`select as_of from imports`;
 
@@ -154,7 +154,7 @@ export async function history(sql: ISql, timezone: string, id: number) {
     if (badge !== before) entries.push({ on: day, kind: "badge", from: before, to: badge, note: null });
     before = badge;
   }
-  if (!posting.listed) entries.push({ on: posting.gone_on, kind: "gone", from: null, to: null, note: null });
+  if (!posting.listed && posting.gone_on) entries.push({ on: posting.gone_on, kind: "gone", from: null, to: null, note: null });
 
   // Newest first. Changes without a known day come last, they happened at some time after the posting was found.
   entries.reverse().sort((a, b) => (b.on ?? "").localeCompare(a.on ?? ""));

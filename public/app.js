@@ -150,7 +150,8 @@ function renderStatus() {
   } else if (!s.sites_total) {
     sign = 'clock'; title = 'No portals yet'; rest = ''; more = html`<p>Add your portals to the configuration first.</p>`;
   } else if (data.days.some(d => d.result === 'missed')) {
-    sign = 'warn'; title = 'No finished scan yet'; rest = ', the first one broke off'; more = html`<p>Check that your computer was on and did not go to sleep.</p>`;
+    sign = 'warn'; title = 'No finished scan yet'; rest = s.imported_as_of ? `, imported data from ${dayMonth(s.imported_as_of)}` : '';
+    more = html`<p>A scan was started, but it broke off. Check that your computer was on and did not go to sleep.</p>`;
   } else {
     sign = 'clock'; title = 'No scan yet'; rest = s.imported_as_of ? `, imported data from ${dayMonth(s.imported_as_of)}` : '';
     more = html`<p>${data.postings.length ? 'New positions are added with the first scan.' : 'Positions appear here after the first scan.'}</p>`;
@@ -268,7 +269,7 @@ function openPanel(i) {
     <div class="act">${link(i.link, html`Open posting ${icon('out')}`) || html`<span class="muted">No link to the posting</span>`}${badge(i, 'd')}</div>
     <dl class="facts">${facts.map(([k, v]) => html`<dt>${k}</dt><dd>${nice(v)}</dd>`)}</dl>
     ${i.also_on.length ? html`<p class="also">Also listed on ${i.also_on.map((a, k) => html`${k ? ', ' : ''}${link(a.link, siteName(a.site_id)) || siteName(a.site_id)}`)}</p>` : ''}
-    ${i.listed ? '' : html`<p class="note">No longer listed${i.gone_on ? ` since ${date(i.gone_on)}` : ''}.</p>`}
+    ${i.listed ? '' : html`<p class="note">${i.gone_on ? `No longer listed since ${date(i.gone_on)}.` : 'Its portal is switched off, so nobody checks if it is still open.'}</p>`}
     ${i.note ? html`<p class="note">${i.note}</p>` : ''}
     ${i.degree_note ? html`<p class="note">${sentence(i.degree_note)}This does not lower the match.</p>` : ''}
     ${i.score === null ? html`<details open><summary>Match: not rated yet ${chev}</summary>${exclusion(i)}</details>`
@@ -299,7 +300,7 @@ async function loadHistory(id) {
 function happened({ kind, from, to, note }, id) {
   if (kind === 'note') return note;
   const text = {
-    found: () => posting(id)?.also_on.length ? 'Found' : `Found on ${siteName(posting(id)?.site_id)}`,
+    found: () => posting(id)?.also_on.length || !data.site.has(posting(id)?.site_id) ? 'Found' : `Found on ${siteName(posting(id)?.site_id)}`,
     title: () => `Title changed${from ? `, before: “${from}”` : ''}`,
     deadline: () => from && to ? `Deadline moved from ${dayMonth(from)} to ${dayMonth(to)}` : to ? `Deadline added: ${dayMonth(to)}` : 'Deadline removed',
     link: () => 'Link changed',
@@ -337,7 +338,7 @@ function showBadge(i) {
 }
 
 /* ---------- Portals ---------- */
-const DAYS = { ok: ['check', d => `all ${plural(d.sites_total, 'portal')} read`], partial: ['warn', d => `${d.sites_ok} of ${plural(d.sites_total, 'portal')} read`],
+const DAYS = { ok: ['check', d => `all ${plural(d.sites_total, 'portal')} read`], partial: ['warn', d => `${d.sites_ok} of ${plural(d.sites_total, 'portal')} read completely`],
   failed: ['close', () => 'no portal could be read'], missed: ['close', () => 'no finished scan'], running: ['clock', () => 'scan is running'], pending: ['clock', () => 'not scanned yet'] };
 function renderPortals() {
   const { sites, weeks, days } = data, top = Math.max(1, ...sites.map(s => s.listed)), most = Math.max(1, ...weeks.map(w => w.new));

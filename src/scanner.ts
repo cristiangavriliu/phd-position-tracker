@@ -84,23 +84,24 @@ const contentHash = (data: unknown) => createHash("sha256").update(JSON.stringif
 
 type Check = z.output<typeof resultSchema>["checks"][number];
 
+/** `good`: listed on the last good check, `open`: tracked and still listed, `doubts`: earlier days since then with a doubtful result. */
+type Before = { good: number; open: number; doubts: { day: string; listed_count: number }[] };
+
 /** An "ok" would mark every posting that is missing on the page as gone, so it has to prove itself. */
-function judge(check: Check, startedAt: Date, lastGood: number, dayBefore: number | undefined): { outcome: Outcome; why: string | null } {
+function judge(check: Check, startedAt: Date, before: Before): { outcome: Outcome; why: string | null } {
   if (check.outcome !== "ok") return { outcome: check.outcome, why: null };
   if (!check.content_as_of) return { outcome: "old_copy", why: "The age of the content is unknown." };
   if (Math.max(check.checked_at!.getTime(), startedAt.getTime()) - check.content_as_of.getTime() > 48 * 60 * 60 * 1000) {
     return { outcome: "old_copy", why: "The content is more than 48 hours old." };
   }
-  if (check.listed_count == null) return { outcome: "partial", why: "The number of listed positions is missing." };
-  if (check.listed_count > 0 && check.seen.length === 0) return { outcome: "partial", why: "The result names none of the listed positions." };
-  if (check.listed_count === 0 && lastGood >= 5) {
-    return { outcome: "partial", why: `No positions found, but the last good check had ${lastGood}.` };
-  }
-  // A page that was only half loaded looks like many positions that are gone. So a big drop has to show up on two days.
-  const drop = (count: number) => lastGood >= 4 && count * 2 < lastGood;
-  if (drop(check.listed_count) && !(dayBefore !== undefined && drop(dayBefore))) {
-    return { outcome: "partial", why: `Only ${check.listed_count} positions found, but the last good check had ${lastGood}. If the next day shows the same, it counts.` };
-  }
+  const listed = check.listed_count;
+  if (listed == null) return { outcome: "partial", why: "The number of listed positions is missing." };
+  const doubt = listed > 0 && check.seen.length === 0 && before.open > 0 ? `None of the ${listed} listed positions is known, but ${before.open} were open so far.`
+    : before.good >= 4 && listed * 2 < before.good ? `${listed ? `Only ${listed}` : "No"} positions found, but the last good check had ${before.good}.`
+    : null;
+  // A half-loaded page looks like many positions that are gone. So it takes three days with about the same result to believe it.
+  const days = new Set(before.doubts.filter((earlier) => earlier.listed_count <= listed * 2).map((earlier) => earlier.day));
+  if (doubt && days.size < 2) return { outcome: "partial", why: `${doubt} It counts after three days with the same result.` };
   return { outcome: "ok", why: null };
 }
 
@@ -148,12 +149,6 @@ export async function storeResult(tx: ISql, timezone: string, runId: string, dat
   }
 
   const sites = new Map((await tx<{ id: number; active: boolean }[]>`select id, active from sites`).map((s) => [s.id, s.active]));
-  // Before the first good check, for example after an import, the postings that are listed so far are the measure.
-  const lastCounts = new Map((await tx<{ id: number; count: number }[]>`
-    select s.id, coalesce(
-      (select c.listed_count from site_checks c where c.site_id = s.id and c.outcome = 'ok' order by c.content_as_of desc limit 1),
-      (select count(*)::int from postings p join posting_listing l on l.id = p.id where p.site_id = s.id and l.listed)) as count
-    from sites s`).map((row) => [row.id, row.count]));
   const rubrics = await loadRubrics(tx);
   const postings = new Map((await tx<Posting[]>`
     select id, external_id, duplicate_of, data_as_of, ${tx(FIELDS as unknown as string[])} from postings`).map((row) => [row.id, row]));
@@ -207,9 +202,16 @@ export async function storeResult(tx: ISql, timezone: string, runId: string, dat
   refuse(problems);
 
   const runDay = dayOf(run.started_at, timezone);
-  const countsBefore = new Map((await tx<{ site_id: number; listed_count: number }[]>`
-    select distinct on (c.site_id) c.site_id, c.listed_count from site_checks c join scan_runs r on r.id = c.run_id
-    where r.day < ${runDay} and c.listed_count is not null order by c.site_id, r.started_at desc`).map((row) => [row.site_id, row.listed_count]));
+  // Before the first good check, for example after an import, the postings that are open so far are the measure.
+  const before = new Map((await tx<{ id: number; good: number | null; open: number; doubts: Before["doubts"] }[]>`
+    select s.id,
+      (select c.listed_count from site_checks c where c.site_id = s.id and c.outcome = 'ok' order by c.content_as_of desc limit 1) as good,
+      (select count(*)::int from postings p join posting_listing l on l.id = p.id where p.site_id = s.id and l.listed) as open,
+      (select coalesce(json_agg(json_build_object('day', r.day, 'listed_count', c.listed_count)), '[]') from site_checks c join scan_runs r on r.id = c.run_id
+        where c.site_id = s.id and c.outcome = 'partial' and c.why is not null and c.listed_count is not null and r.day < ${runDay}
+          and not exists (select from site_checks k join scan_runs q on q.id = k.run_id
+            where k.site_id = s.id and k.outcome = 'ok' and q.started_at >= r.started_at)) as doubts
+    from sites s`).map((row) => [row.id, { ...row, good: row.good ?? row.open }]));
   await tx`
     insert into scan_runs (id, day, started_at) values (${runId}, ${runDay}, ${run.started_at})
     on conflict (id) do update set day = excluded.day, started_at = excluded.started_at`;
@@ -217,7 +219,7 @@ export async function storeResult(tx: ISql, timezone: string, runId: string, dat
   const contentDays = new Map<number, string>();
   const answer: Answer = { replayed: false, new: 0, changed: 0, sites: [] };
   for (const check of run.checks) {
-    const { outcome, why } = judge(check, run.started_at, lastCounts.get(check.site_id)!, countsBefore.get(check.site_id));
+    const { outcome, why } = judge(check, run.started_at, before.get(check.site_id)!);
     // Never later than the check itself, otherwise postings would count as gone too early.
     const day = check.content_as_of && check.checked_at
       ? dayOf(check.content_as_of < check.checked_at ? check.content_as_of : check.checked_at, timezone) : null;
@@ -282,8 +284,8 @@ export async function storeResult(tx: ISql, timezone: string, runId: string, dat
     }
     ids.set(item.external_id, id);
 
-    const before = ratings.get(id);
-    if (item.rating && !(before && before.rated_at > run.started_at) && !isDeepStrictEqual(before?.rating, item.rating)) {
+    const rated = ratings.get(id);
+    if (item.rating && !(rated && rated.rated_at > run.started_at) && !isDeepStrictEqual(rated?.rating, item.rating)) {
       await saveRating(tx, id, item.rating, run.started_at);
       if (!created.has(id)) changed.add(id);
     }
@@ -294,7 +296,11 @@ export async function storeResult(tx: ISql, timezone: string, runId: string, dat
   const wanted = new Map<number, number | null>();
   for (const item of run.postings) {
     const id = ids.get(item.external_id)!;
-    if (item.duplicate_of !== undefined && !newerData.has(id)) wanted.set(id, item.duplicate_of === null ? null : ids.get(item.duplicate_of)!);
+    if (item.duplicate_of === undefined || newerData.has(id)) continue;
+    const target = item.duplicate_of === null ? null : ids.get(item.duplicate_of)!;
+    // A result that arrives late must not turn a link around that a newer run has set.
+    if (target !== null && current.get(target) === id && postings.get(target)!.data_as_of > run.started_at) continue;
+    wanted.set(id, target);
   }
   const links = regroup(current, wanted);
   if (!links) throw new ApiError(422, "invalid", "The data is not valid, nothing was stored.", [{ path: "postings", problem: "duplicate_of forms a circle" }]);
@@ -304,6 +310,12 @@ export async function storeResult(tx: ISql, timezone: string, runId: string, dat
     if (created.has(id)) continue;
     await change(id, "duplicate_of", externalId(current.get(id)), externalId(target));
     changed.add(id);
+    // A new primary takes over what it does not say itself. Otherwise a known deadline would be lost.
+    if (target !== null && current.get(id) == null && (created.has(target) || current.get(target) != null)) {
+      for (const field of ["unit", "city", "topic", "deadline_on", "starts", "contract", "salary", "language", "degree_note", "note"]) {
+        await tx`update postings p set ${tx(field)} = o.${tx(field)} from postings o where p.id = ${target} and p.${tx(field)} is null and o.id = ${id}`;
+      }
+    }
   }
 
   for (const check of run.checks) {

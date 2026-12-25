@@ -384,8 +384,10 @@ def cmd_compare(args):
               encode({"run_id": run["id"], "rows": len(rows), "seen": found["seen"]}))
     say(f"Site {site['id']} {site['name']}: {len(rows)} on the page, {len(found['seen'])} known, "
         f"{len(found['new'])} new, {len(found['renamed'])} perhaps renamed, {len(found['gone'])} no longer there.")
-    if not rows and (site.get("last_count") or 0) >= 5:
-        say(f"Careful: the last good check had {site['last_count']}. Read the page again, or do not report it as ok.")
+    last = site.get("last_count") or 0
+    if last >= 4 and len(rows) * 2 < last:
+        say(f"Careful: the last good check had {last}. Read the page again. If it really shows no more than this, ok is right: "
+            "the server believes it after three days.")
 
     def line(p):
         deadline = f" | deadline {p['deadline_on']}" if p.get("deadline_on") else ""
@@ -551,9 +553,6 @@ def check_result(result, state):
         if count is None and outcome in ("ok", "partial") or \
                 count is not None and (type(count) is not int or count < 0):
             bad(f"{path}.listed_count", quote(count, 60), "how many positions are on the page")
-        elif outcome == "ok" and count == 0 and sites and (sites[site_id].get("last_count") or 0) >= 5:
-            bad(f"{path}.listed_count", f"0, but the last good check had {sites[site_id]['last_count']}",
-                "read the page again, or use outcome partial")
         if check.get("message") is not None and not is_text(check["message"]):
             bad(f"{path}.message", quote(check["message"], 60), "a short text or null")
         if not isinstance(seen, list) or not all(is_text(s) for s in seen):

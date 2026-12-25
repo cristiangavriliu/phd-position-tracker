@@ -356,7 +356,6 @@ class CheckTest(Case):
             ("checks.0.content_as_of: more than 48 hours", check(content_as_of=old)),
             ("checks.0.checked_at: long before this run", check(checked_at=old)),
             ("checks.0.outcome", check(outcome="fine")),
-            ("checks.0.listed_count: 0, but the last good check had 6", check(listed_count=0, seen=[])),
             ("checks.0.listed_count: 2 is less than the 4 ids", check(listed_count=2)),
             ("checks.0.seen.4: nobody knows \"zz\"", check(seen=["a1", "a2", "a3", "n1", "zz"], listed_count=9)),
             ("checks.0.seen.0: this is a former id. Expected: \"a1\"", check(seen=["a0", "n1"])),

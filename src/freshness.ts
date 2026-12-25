@@ -60,7 +60,7 @@ export function freshness(now: Date, timezone: string, runs: Run[], sites: SiteS
   };
 }
 
-export type DayCount = { day: string; sites_ok: number; sites_total: number };
+export type DayCount = { day: string; sites_ok: number; sites_total: number; any_read: boolean };
 
 /** The last 14 days, the oldest first. `counts` has one entry per day with a finished run. */
 export function lastDays(now: Date, timezone: string, runs: Run[], counts: DayCount[], activeSites: number) {
@@ -69,7 +69,7 @@ export function lastDays(now: Date, timezone: string, runs: Run[], counts: DayCo
   return days.filter((day) => runs.some((run) => run.day <= day)).map((day) => {
     const count = counts.find((entry) => entry.day === day);
     const started = runs.filter((run) => run.day === day);
-    const result = count ? (count.sites_ok === count.sites_total ? "ok" : count.sites_ok > 0 ? "partial" : "failed")
+    const result = count ? (count.sites_ok === count.sites_total ? "ok" : count.any_read ? "partial" : "failed")
       : started.some((run) => isRunning(run, now)) ? "running"
       : day === today && started.length === 0 && hour < CUTOFF_HOUR ? "pending"
       : "missed";

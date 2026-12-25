@@ -229,8 +229,8 @@ test("ratings can be sent again without a scan, all or nothing", async () => {
   assert.deepEqual([(await find("Position a")).score, (await state("a")).needs_rating], [1, true]);
 });
 
-test("a half-loaded page never makes positions disappear at once", async () => {
-  const { send, find, sql } = await testApp();
+test("a half-loaded page never makes positions disappear, but a portal can really become empty", async () => {
+  const { send, find } = await testApp();
   const all = ["a", "b", "c", "d", "e"];
   const outcome = async (offset: number, seen: string[], check: object = {}) => {
     const data = result(offset, { 1: seen });
@@ -239,15 +239,40 @@ test("a half-loaded page never makes positions disappear at once", async () => {
     assert.equal(answer.status, 200);
     return [answer.body.sites[0].outcome, (await find("Position e")).listed];
   };
-  await send(result(-6, { 1: all }, all.map((id) => posting(id))));
-  assert.deepEqual(await outcome(-5, ["a", "b"]), ["partial", true]);
-  assert.deepEqual(await outcome(-5, ["a", "b"]), ["partial", true], "a second try on the same day proves nothing");
-  assert.deepEqual(await outcome(-4, all), ["ok", true]);
-  assert.deepEqual(await outcome(-3, [], { listed_count: 5 }), ["partial", true], "nothing named");
-  assert.deepEqual(await outcome(-2, ["a", "b"]), ["partial", true]);
-  assert.deepEqual(await outcome(-1, ["a", "b"]), ["ok", false], "the second day in a row counts");
+  const doubtful = ["partial", true];
+  await send(result(-20, { 1: all }, all.map((id) => posting(id))));
+  assert.deepEqual(await outcome(-19, ["a", "b"]), doubtful);
+  assert.deepEqual(await outcome(-19, ["a", "b"]), doubtful, "a second try on the same day proves nothing");
+  assert.deepEqual(await outcome(-18, ["a", "b"]), doubtful);
+  assert.deepEqual(await outcome(-17, all), ["ok", true], "a good check starts again");
+  assert.deepEqual(await outcome(-16, ["a", "b"]), doubtful);
+  assert.deepEqual(await outcome(-15, ["a", "b"]), doubtful);
+  assert.deepEqual(await outcome(-14, []), doubtful, "another result does not confirm the earlier ones");
+  assert.deepEqual(await outcome(-13, ["a", "b"], { content_as_of: at(-16) }), ["old_copy", true]);
+  assert.deepEqual(await outcome(-12, ["a", "b"]), ["ok", false], "the third day with the same result");
+
+  // Other positions are still listed, but none of the known ones.
+  assert.deepEqual((await outcome(-11, [], { listed_count: 3 }))[0], "partial");
+  assert.deepEqual((await outcome(-10, [], { listed_count: 3 }))[0], "partial");
+  assert.equal((await find("Position a")).listed, true);
+  assert.deepEqual((await outcome(-9, [], { listed_count: 3 }))[0], "ok");
+  assert.equal((await find("Position a")).listed, false);
+
+  // A portal that is empty for good.
+  await send(result(-8, { 1: all }));
+  assert.deepEqual([await outcome(-7, []), await outcome(-6, []), await outcome(-5, []), await outcome(-4, [])], [doubtful, doubtful, ["ok", false], ["ok", false]]);
+
   // A check that is weeks old does not become fresh because the run is from today.
-  const old = { checked_at: at(-20), content_as_of: at(-20) };
-  assert.equal((await outcome(0, ["a", "b"], old))[0], "old_copy");
-  assert.equal((await sql`select from postings`).length, 5);
+  assert.equal((await outcome(0, [], { checked_at: at(-20), content_as_of: at(-20) }))[0], "old_copy");
+});
+
+test("a new primary keeps the known details, and a late run does not turn the pair around", async () => {
+  const { send, find, state } = await testApp();
+  const seen = { 1: ["a"], 2: ["b"] };
+  await send(result(-5, { 1: ["a"] }, [posting("a", { deadline_on: day(3), salary: "E13", contract: "4 years" })]));
+  await send(result(-1, seen, [posting("b", { site_id: 2, contract: "3 years" }), { external_id: "a", duplicate_of: "b" }]));
+  const b = await find("Position b");
+  assert.deepEqual([b.deadline_on, b.salary, b.contract], [day(3), "E13", "3 years"]);
+  await send(result(-3, seen, [{ external_id: "b", duplicate_of: "a" }]));
+  assert.deepEqual([(await state("a")).duplicate_of, (await state("b")).duplicate_of], ["b", null]);
 });

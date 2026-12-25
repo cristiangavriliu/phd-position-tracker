@@ -131,7 +131,7 @@ Any platform works that builds a Dockerfile, or a plain server with Docker. Your
 - pass on the `Authorization` and `Host` headers without changing them
 - be the only way to the app. If the proxy runs outside Docker, publish the port for the server itself only: `-p 127.0.0.1:3000:3000`
 
-Then continue with step 4.
+Do step 1 as well, then continue with step 4.
 
 ## Settings
 

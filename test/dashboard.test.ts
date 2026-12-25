@@ -99,6 +99,16 @@ test("the postings of a site that was switched off are not listed", async () => 
   assert.deepEqual([a.listed, b.listed, b.gone_on], [true, false, null]);
 });
 
+test("a second run on the same day does not hide what the first one read", async () => {
+  const { send, overview } = await testApp();
+  await send(result(0, { 1: ["a"] }, [posting("a")]));
+  const second = result(0, {}, [], { started_at: at(0, "18:30"), finished_at: at(0, "18:40") });
+  second.checks = second.checks.map(({ site_id }) => ({ site_id, outcome: "failed", checked_at: null, content_as_of: null, listed_count: null, seen: [], message: "Down." }));
+  await send(second);
+  const { status, sites, days } = await overview();
+  assert.deepEqual([status.state, sites.map((site: { outcome: string }) => site.outcome), days.at(-1).result], ["fresh", ["ok", "ok"], "ok"]);
+});
+
 test("the overview has the fields of the contract", async () => {
   const { send, overview } = await testApp();
   await send(result(0, { 1: ["a", "x"], 2: ["b"] }, [

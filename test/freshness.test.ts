@@ -91,12 +91,12 @@ test("the last 14 days", () => {
   const runs = [
     run("2025-06-08T18:00:00+02:00"), run("2025-06-09T18:00:00+02:00"), run("2025-06-11T18:00:00+02:00", null),
   ];
-  const counts = [{ day: "2025-06-08", sites_ok: 2, sites_total: 2 }, { day: "2025-06-09", sites_ok: 1, sites_total: 2 }];
+  const counts = [{ day: "2025-06-08", sites_ok: 2, sites_total: 2, any_read: true }, { day: "2025-06-09", sites_ok: 0, sites_total: 2, any_read: true }];
   const results = (now: string, all = runs) => lastDays(new Date(now), TZ, all, counts, 2).map((day) => [day.day.slice(-2), day.result]);
   assert.deepEqual(results("2025-06-11T19:00:00+02:00"), [["08", "ok"], ["09", "partial"], ["10", "missed"], ["11", "running"]]);
   assert.deepEqual(results("2025-06-11T21:30:00+02:00").at(-1), ["11", "missed"]);
   assert.deepEqual(results("2025-06-11T21:30:00+02:00", runs.slice(0, 2)).at(-1), ["11", "pending"]);
   assert.deepEqual(results("2025-06-11T22:00:00+02:00", runs.slice(0, 2)).at(-1), ["11", "missed"]);
   assert.deepEqual(results("2025-06-11T22:00:00+02:00", []), []);
-  assert.equal(lastDays(new Date("2025-06-08T19:00:00+02:00"), TZ, runs, [{ day: "2025-06-08", sites_ok: 0, sites_total: 2 }], 2).at(-1)?.result, "failed");
+  assert.equal(lastDays(new Date("2025-06-08T19:00:00+02:00"), TZ, runs, [{ day: "2025-06-08", sites_ok: 0, sites_total: 2, any_read: false }], 2).at(-1)?.result, "failed");
 });

@@ -36,7 +36,7 @@ const probe = createServer().listen(Number(port), "127.0.0.1");
 try {
   await once(probe, "listening");
 } catch {
-  console.error(`Port ${port} is already in use. Try another one, for example: PORT=8090 npm run demo`);
+  console.error(`Port ${port} is already in use. Try another one, for example: PORT=${Number(port) + 1} npm run demo`);
   process.exit(1);
 }
 probe.close();
