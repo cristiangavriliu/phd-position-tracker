@@ -78,9 +78,9 @@ You need a server, a domain or subdomain that points to it, and about half an ho
 
 **2. App.** Create an application from the address of this repository, or from your own fork, with the build pack "Dockerfile" and port `3000`. Add your domain with `https://`. Do not publish a port or add a port mapping: that would be a way around the password. Do not start it yet.
 
-**3. Password.** In the application under General → Security → Authentication, turn on "HTTP Basic Authentication" and set a user name and a long password.
+**3. Password.** In the application under General → Access → Authentication, choose "HTTP Basic Authentication" and set a user name and a long password. Leave preview deployments turned off: with them a pull request could run on your server.
 
-**4. Variables.** Add these as environment variables:
+**4. Variables.** Add these as environment variables, only for the running app and "not available during build":
 
 - `DATABASE_URL`: the internal address of the database from step 1
 - `API_KEY`: a new secret, created with `openssl rand -hex 32`
