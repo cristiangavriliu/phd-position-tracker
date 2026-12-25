@@ -1,0 +1,8 @@
+# Only what the image needs gets in, so that no private file can end up there by mistake.
+*
+!package.json
+!package-lock.json
+!migrations
+!public
+!src
+**/.DS_Store

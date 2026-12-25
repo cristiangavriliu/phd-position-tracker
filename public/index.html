@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light">
+<head>
+<meta charset="utf-8">
+<title>PhD tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<svg class="sr" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2Z M12 10v4.5 M12 17.2v.3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z M15.5 15.5 21 21"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14 M19 5 5 19"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 5H4v15h15v-5 M13 4h7v7 M20 4 10.5 13.5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 7h18 M7 12.5h10 M10.5 18h3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M18.7 5.3l-1.4 1.4 M6.7 17.3l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></symbol>
+  <!-- badges -->
+  <symbol id="i-none" viewBox="0 0 24 24"><path d="M5 4h14v16l-7-5-7 5Z"/></symbol>
+  <symbol id="i-interested" viewBox="0 0 24 24"><path d="M5 4h14v16l-7-5-7 5Z" fill="currentColor"/></symbol>
+  <symbol id="i-applying" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19Z M13 7l4 4"/></symbol>
+  <symbol id="i-applied" viewBox="0 0 24 24"><path d="M3 11 21 3l-6 18-4-7Z M11 14 21 3"/></symbol>
+  <symbol id="i-not_interested" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M6 6l12 12"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top"><b>PhD tracker</b>
+    <button type="button" class="quiet" data-view="positions" aria-current="page">Positions</button>
+    <button type="button" class="quiet" data-view="portals">Portals</button>
+    <button type="button" class="quiet" id="mode"></button>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="hero wait" id="wait"><p class="muted" role="status">Loading…</p></div>
+    <div class="hero" id="fail" role="alert" hidden></div>
+    <noscript><p>This page needs JavaScript.</p></noscript>
+    <div id="app" hidden>
+      <div class="hero"><h1 id="today"></h1><details class="status" id="status"></details></div>
+      <section id="view-positions" aria-label="Positions">
+        <div class="tools">
+          <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
+          <label><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">Search positions</span><input type="search" id="q" placeholder="Search" autocomplete="off" spellcheck="false"></label>
+          <button type="button" class="quiet" id="opt" aria-expanded="false" aria-controls="options"><svg class="i" aria-hidden="true"><use href="#i-filter"/></svg><span>Sort and filter</span></button>
+        </div>
+        <div class="options" id="options" hidden></div>
+        <div id="list"></div>
+        <div class="end" id="end"></div>
+      </section>
+      <section id="view-portals" aria-label="Portals" hidden>
+        <div class="pair">
+          <div><h2>New postings per week</h2><p class="say" id="say-week" role="status"></p><div class="marks" id="weeks"></div><details class="fold" id="imports"></details></div>
+          <div><h2>Last 14 days</h2><p class="say" id="say-day" role="status"></p><div class="marks days" id="days"></div><p class="small muted" id="days-sum"></p></div>
+        </div>
+        <div class="portals"><div class="head"><h2 id="portals-n"></h2><span class="small muted">Listed now</span></div><div id="portals"></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+<dialog id="dlg" aria-labelledby="d-t"><div class="panel" id="panel"></div></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

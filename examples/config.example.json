@@ -1,0 +1,45 @@
+{
+  "sites": [
+    { "id": 1, "name": "Lindenfurt jobs", "urls": ["https://jobs.lindenfurt.example.org/research"], "active": true, "scanner_notes": "One table, one row per position." },
+    { "id": 2, "name": "Auental vacancies", "urls": ["https://auental.example.org/vacancies", "https://old.auental.example.org/jobs"], "active": true, "scanner_notes": "Click \"Show all\" first, only 10 rows are shown at the start." },
+    { "id": 3, "name": "Mühlenau Stellenportal", "urls": ["https://muehlenau.example.org/stellen"], "active": true, "scanner_notes": null },
+    { "id": 4, "name": "Kranichstedt Karriere", "urls": ["https://karriere.kranichstedt.example.org/"], "active": true, "scanner_notes": "The deadline is only on the detail page." },
+    { "id": 5, "name": "Plant Jobs Board", "urls": ["https://plantjobs.example.org/phd"], "active": true, "scanner_notes": "Lists positions of many institutions." },
+    { "id": 6, "name": "City Research Jobs", "urls": ["https://cityresearch.example.org/open-positions"], "active": true, "scanner_notes": null }
+  ],
+  "institutions": [
+    { "name": "Universität Lindenfurt", "city": "Lindenfurt", "logo_url": "https://lindenfurt.example.org/logo.svg" },
+    { "name": "Technische Universität Auental", "city": "Auental", "logo_url": "https://auental.example.org/logo.png" },
+    { "name": "Hochschule Mühlenau", "city": "Mühlenau", "logo_url": "https://muehlenau.example.org/logo.svg" },
+    { "name": "Universität Kranichstedt", "city": "Kranichstedt", "logo_url": "https://kranichstedt.example.org/logo.svg" },
+    { "name": "Botanical Institute Weidenhain", "city": "Weidenhain" }
+  ],
+  "rubric": {
+    "version": 1,
+    "strong": 7,
+    "possible": 3.5,
+    "excluded_cap": 1,
+    "parts": [
+      { "key": "topic", "name": "Topic", "levels": [
+        { "key": "core", "label": "Cities, plants or local food history", "points": 5 },
+        { "key": "near", "label": "Close to one of these topics", "points": 3 },
+        { "key": "loose", "label": "Only a loose connection", "points": 1 },
+        { "key": "none", "label": "Unrelated", "points": 0, "zero_total": true }
+      ] },
+      { "key": "methods", "name": "Methods", "levels": [
+        { "key": "fits", "label": "Archives, interviews or field work", "points": 3 },
+        { "key": "partly", "label": "Some of these methods", "points": 1.5 },
+        { "key": "other", "label": "Other methods", "points": 0 }
+      ] },
+      { "key": "funding", "name": "Funding", "levels": [
+        { "key": "full", "label": "Paid for the whole time", "points": 2 },
+        { "key": "partly", "label": "Partly paid", "points": 1 },
+        { "key": "unclear", "label": "Not mentioned", "points": 0 }
+      ] }
+    ],
+    "exclusions": [
+      { "key": "doctorate_required", "label": "Needs a finished doctorate" },
+      { "key": "students_only", "label": "Only for students" }
+    ]
+  }
+}

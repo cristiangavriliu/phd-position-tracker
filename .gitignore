@@ -1,0 +1,20 @@
+node_modules/
+.demo-db/
+__pycache__/
+.DS_Store
+
+# Private: settings, keys, exports, backups and the scanner's files
+private/
+work/
+outbox/
+.env*
+!.env.example
+*.env
+*.local.*
+*.dump
+*.sql*
+!migrations/*.sql
+/*.json
+!package.json
+!package-lock.json
+!tsconfig.json
